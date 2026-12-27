@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F1 RL Telemetry & Pit Wall</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #121722;
+      --panel-alt: #171e2c;
+      --border: #232c3f;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 1fr 370px;
+      overflow: hidden;
+    }
+
+    .stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, #131a28 0%, #0b0e14 75%);
+      overflow: hidden;
+    }
+
+    canvas#trackCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: 18px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .status-pill {
+      background: rgba(18, 23, 34, 0.88);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    .legend {
+      background: rgba(18, 23, 34, 0.82);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      padding: 7px 14px;
+      border-radius: 999px;
+      display: flex;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    .sidebar {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    .brand {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(59, 130, 246, 0.15);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      font-weight: 600;
+    }
+
+    .controls-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      flex: 1;
+    }
+
+    button:hover {
+      border-color: #3b4966;
+      background: #1d2638;
+    }
+
+    button.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .metric {
+      background: rgba(11, 14, 20, 0.55);
+      border: 1px solid rgba(35, 44, 63, 0.7);
+      border-radius: 9px;
+      padding: 9px 11px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .metric-val {
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-val.purple {
+      color: #c084fc;
+    }
+
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .bar-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar-track {
+      height: 7px;
+      background: #0b0e14;
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.05s linear;
+    }
+
+    .obs-bars {
+      display: grid;
+      grid-template-columns: repeat(24, 1fr);
+      gap: 2px;
+      height: 54px;
+      align-items: end;
+      padding-top: 4px;
+    }
+
+    .obs-col {
+      background: #0b0e14;
+      height: 100%;
+      border-radius: 3px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .obs-col-fill {
+      width: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: height 0.05s linear;
+    }
+
+    .obs-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    canvas#rewardChart {
+      width: 100%;
+      height: 56px;
+      background: #0b0e14;
+      border-radius: 8px;
+      display: block;
+    }
+
+    .help-footer {
+      margin-top: auto;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+
+    kbd {
+      background: #0b0e14;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 10px;
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="hud-top">
+      <div class="status-pill">
+        <div class="dot" id="connDot"></div>
+        <span id="statusText">Sunucuya bağlanılıyor...</span>
+      </div>
+      <div class="legend">
+        <span><i class="swatch" style="background:#10b981"></i>Gaz</span>
+        <span><i class="swatch" style="background:#ef4444"></i>Fren</span>
+        <span><i class="swatch" style="background:#f59e0b"></i>Kayma (Understeer)</span>
+        <span><i class="swatch" style="background:#a855f7"></i>En İyi Tur (Ghost)</span>
+      </div>
+    </div>
+    <canvas id="trackCanvas"></canvas>
+  </div>
+
+  <aside class="sidebar">
+    <div class="brand">
+      <h1>F1 RL Pit Wall</h1>
+      <span class="badge" id="modeBadge">MANUAL</span>
+    </div>
+
+    <div class="controls-row" id="modeButtons">
+      <button class="active" data-mode="manual">Manuel (WASD)</button>
+    </div>
+
+    <div class="controls-row">
+      <button id="btnLidar" class="active">Lidar Işınları (L)</button>
+      <button id="btnReset">Sıfırla (R)</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span id="lapBadge">TUR 1 (OUT-LAP)</span>
+        <span id="progressText">%0.0</span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="metric-label">Anlık Hız</div>
+          <div class="metric-val"><span id="valSpeed">0</span> <small style="font-size:12px;color:var(--muted)">km/s</small></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Anlık Tur</div>
+          <div class="metric-val" id="valLapTime">0.00s</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Son Tur</div>
+          <div class="metric-val" id="valLastLap">--.--</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">En İyi Tur (Rekor)</div>
+          <div class="metric-val purple" id="valBestLap">--.--</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Sürüş & Tutuş (Grip) Limiti</span>
+        <span id="gripAlert" style="color:var(--green)">TUTUŞ OK</span>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-header"><span>Gaz / Fren</span><span id="txtThrottle">0.00</span></div>
+        <div class="bar-track"><div class="bar-fill" id="barThrottle" style="width:0%;background:var(--green)"></div></div>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-header"><span>Direksiyon</span><span id="txtSteer">0.00</span></div>
+        <div class="bar-track"><div class="bar-fill" id="barSteer" style="width:50%;background:var(--accent)"></div></div>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-header"><span>Yanal Tutuş Kullanımı (Limit = 1.00)</span><span id="txtSlip">0.00</span></div>
+        <div class="bar-track"><div class="bar-fill" id="barSlip" style="width:0%;background:var(--green)"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>RL Ajan Gözlemi (24D Telemetri)</span>
+        <span id="txtStepReward">R: +0.000</span>
+      </div>
+      <div class="obs-bars" id="obsBars"></div>
+      <div class="obs-labels">
+        <span>Lidar (0..10)</span>
+        <span>Araç &amp; Bordür</span>
+        <span style="color:#c084fc">6x Lookahead</span>
+      </div>
+      <canvas id="rewardChart" width="320" height="56"></canvas>
+    </div>
+
+    <div class="help-footer">
+      <kbd>W</kbd> / <kbd>↑</kbd> Gaz &nbsp;·&nbsp;
+      <kbd>S</kbd> / <kbd>↓</kbd> Fren &nbsp;·&nbsp;
+      <kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Direksiyon<br />
+      Viraj öncesi fren yapıp tutuş oranını <b>1.00</b> altında tutarak en hızlı turu atmayı dene!
+    </div>
+  </aside>
+
+  <script>
+    const canvas = document.getElementById("trackCanvas");
+    const ctx = canvas.getContext("2d");
+    const rewardCanvas = document.getElementById("rewardChart");
+    const rCtx = rewardCanvas.getContext("2d");
+
+    // 24 elemanli gozlem cubuklarini olustur
+    const obsContainer = document.getElementById("obsBars");
+    const obsCols = [];
+    for (let i = 0; i < 24; i++) {
+      const col = document.createElement("div");
+      col.className = "obs-col";
+      const fill = document.createElement("div");
+      fill.className = "obs-col-fill";
+      if (i >= 18) fill.style.background = "#a855f7";
+      else if (i >= 11) fill.style.background = "#10b981";
+      col.appendChild(fill);
+      obsContainer.appendChild(col);
+      obsCols.push(fill);
+    }
+
+    let track = null;
+    let state = null;
+    let trail = [];
+    let rewardHistory = [];
+    let showLidar = true;
+    let currentMode = "manual";
+    let knownModes = ["manual"];
+
+    // Klavye durumu
+    const keys = {};
+    let smoothSteer = 0.0;
+
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = canvas.clientWidth * dpr;
+      canvas.height = canvas.clientHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    async function loadTrack() {
+      const res = await fetch("/api/track");
+      track = await res.json();
+
+      // Harita sinirlarini hesapla
+      const allPts = [...track.left_border, ...track.right_border];
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const [x, y] of allPts) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      track.bounds = { minX, maxX, minY, maxY };
+    }
+
+    function getTransform() {
+      const pad = 48;
+      const w = canvas.clientWidth - pad * 2;
+      const h = canvas.clientHeight - pad * 2;
+      const bw = track.bounds.maxX - track.bounds.minX;
+      const bh = track.bounds.maxY - track.bounds.minY;
+      const scale = Math.min(w / bw, h / bh);
+      const offX = (canvas.clientWidth - bw * scale) / 2 - track.bounds.minX * scale;
+      const offY = (canvas.clientHeight - bh * scale) / 2 - track.bounds.minY * scale;
+      return { scale, offX, offY };
+    }
+
+    function drawPoly(pts, close = true) {
+      if (!pts.length) return;
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      if (close) ctx.closePath();
+    }
+
+    function drawF1Car(x, y, yaw, steerNorm, color, alpha = 1.0) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y);
+      ctx.rotate(yaw);
+
+      // Govde boyutu (metre cinsinden pist olceginde)
+      const L = 5.2, W = 2.0;
+
+      // Arka kanat
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(-L * 0.48, -W * 0.52, L * 0.14, W * 1.04);
+
+      // Tekerlekler
+      ctx.fillStyle = "#090d14";
+      // Arka tekerlekler
+      ctx.fillRect(-L * 0.34, -W * 0.55, L * 0.22, W * 0.22);
+      ctx.fillRect(-L * 0.34, W * 0.33, L * 0.22, W * 0.22);
+
+      // On tekerlekler (direksiyon acisiyla doner)
+      const wheelAngle = steerNorm * 0.45;
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(L * 0.28, side * W * 0.44);
+        ctx.rotate(wheelAngle);
+        ctx.fillRect(-L * 0.1, -W * 0.1, L * 0.2, W * 0.2);
+        ctx.restore();
+      }
+
+      // Ana F1 sasi & burun
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(L * 0.52, 0);
+      ctx.lineTo(L * 0.18, -W * 0.22);
+      ctx.lineTo(-L * 0.05, -W * 0.38);
+      ctx.lineTo(-L * 0.40, -W * 0.30);
+      ctx.lineTo(-L * 0.40, W * 0.30);
+      ctx.lineTo(-L * 0.05, W * 0.38);
+      ctx.lineTo(L * 0.18, W * 0.22);
+      ctx.closePath();
+      ctx.fill();
+
+      // On kanat
+      ctx.fillStyle = color;
+      ctx.fillRect(L * 0.40, -W * 0.48, L * 0.10, W * 0.96);
+
+      // Kokpit / Kask
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.ellipse(-L * 0.05, 0, L * 0.13, W * 0.16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+      if (!track) {
+        requestAnimationFrame(render);
+        return;
+      }
+
+      const { scale, offX, offY } = getTransform();
+      ctx.save();
+      ctx.translate(offX, offY);
+      ctx.scale(scale, scale);
+
+      // 1. Pist asfalt dolgusu (even-odd ile dis sinir - ic sinir arasi)
+      ctx.fillStyle = "#1a2232";
+      ctx.beginPath();
+      drawPoly(track.left_border, true);
+      drawPoly([...track.right_border].reverse(), true);
+      ctx.fill("evenodd");
+
+      // 2. Pist kenar cizgileri (kerbs)
+      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = "#475569";
+      ctx.beginPath();
+      drawPoly(track.left_border, true);
+      ctx.stroke();
+
+      ctx.beginPath();
+      drawPoly(track.right_border, true);
+      ctx.stroke();
+
+      // 3. Merkez kesikli referans cizgisi
+      ctx.save();
+      ctx.setLineDash([3, 4]);
+      ctx.lineWidth = 0.35;
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.beginPath();
+      drawPoly(track.center, true);
+      ctx.stroke();
+      ctx.restore();
+
+      // 4. Start / Finish damali cizgisi
+      const l0 = track.left_border[0];
+      const r0 = track.right_border[0];
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.moveTo(l0[0], l0[1]);
+      ctx.lineTo(r0[0], r0[1]);
+      ctx.stroke();
+
+      // 5. Yaris cizgisi izi (Gaz=Yesil, Fren=Kirmizi, Kayma=Turuncu)
+      if (trail.length > 1) {
+        ctx.lineWidth = 0.95;
+        ctx.lineCap = "round";
+        for (let i = 1; i < trail.length; i++) {
+          const p0 = trail[i - 1];
+          const p1 = trail[i];
+          ctx.strokeStyle = p1.color;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+      }
+
+      if (state) {
+        // 6. Lidar isinlari
+        if (showLidar && state.rays) {
+          ctx.lineWidth = 0.35;
+          for (let i = 0; i < state.rays.length; i++) {
+            const dist = state.rays[i];
+            const ang = state.yaw + track.ray_angles[i];
+            const ex = state.x + Math.cos(ang) * dist;
+            const ey = state.y + Math.sin(ang) * dist;
+
+            const ratio = dist / track.max_ray_dist;
+            ctx.strokeStyle = ratio < 0.15 ? "rgba(239, 68, 68, 0.65)" : "rgba(56, 189, 248, 0.32)";
+            ctx.beginPath();
+            ctx.moveTo(state.x, state.y);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+
+            ctx.fillStyle = ratio < 0.15 ? "#ef4444" : "#38bdf8";
+            ctx.beginPath();
+            ctx.arc(ex, ey, 0.55, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 7. En Iyi Tur Hayalet (Ghost) Araba
+        if (state.ghost) {
+          drawF1Car(state.ghost[0], state.ghost[1], state.ghost[2], 0, "#a855f7", 0.42);
+        }
+
+        // 8. Aktif F1 Arabasi
+        const carColor = state.slip_ratio > 1.0 ? "#f59e0b" : "#ef4444";
+        drawF1Car(state.x, state.y, state.yaw, state.steer, carColor, 1.0);
+      }
+
+      ctx.restore();
+      requestAnimationFrame(render);
+    }
+
+    function drawRewardChart() {
+      const w = rewardCanvas.width;
+      const h = rewardCanvas.height;
+      rCtx.clearRect(0, 0, w, h);
+
+      // Sifir referans cizgisi
+      const zeroY = h * 0.65;
+      rCtx.strokeStyle = "#1e293b";
+      rCtx.beginPath();
+      rCtx.moveTo(0, zeroY);
+      rCtx.lineTo(w, zeroY);
+      rCtx.stroke();
+
+      if (rewardHistory.length < 2) return;
+      rCtx.lineWidth = 1.6;
+      rCtx.strokeStyle = "#3b82f6";
+      rCtx.beginPath();
+      for (let i = 0; i < rewardHistory.length; i++) {
+        const x = (i / (120 - 1)) * w;
+        const val = Math.max(-0.5, Math.min(0.6, rewardHistory[i]));
+        const y = zeroY - (val / 0.6) * (zeroY - 6);
+        if (i === 0) rCtx.moveTo(x, y);
+        else rCtx.lineTo(x, y);
+      }
+      rCtx.stroke();
+    }
+
+    function updateModeButtons(modes) {
+      if (JSON.stringify(modes) === JSON.stringify(knownModes)) return;
+      knownModes = modes;
+      const wrap = document.getElementById("modeButtons");
+      wrap.innerHTML = "";
+      const labels = {
+        manual: "Manuel (WASD)",
+        sb3: "SB3 PPO (29.9s)",
+        scratch: "PyTorch v1 (28.3s)",
+        time_attack: "Time-Attack v2 (27.8s)",
+        qualifying: "Q3 Qualifying v3",
+        flying_lap: "Flying Lap PRO",
+      };
+      for (const m of modes) {
+        const btn = document.createElement("button");
+        btn.textContent = labels[m] || m.toUpperCase();
+        btn.dataset.mode = m;
+        if (m === currentMode) btn.classList.add("active");
+        btn.onclick = () => {
+          currentMode = m;
+          document.getElementById("modeBadge").textContent = m.toUpperCase();
+          for (const b of wrap.querySelectorAll("button")) {
+            b.classList.toggle("active", b.dataset.mode === m);
+          }
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ mode: m, reset: true }));
+          }
+        };
+        wrap.appendChild(btn);
+      }
+    }
+
+    function updateUI(d) {
+      document.getElementById("valSpeed").textContent = Math.round(d.speed_kmh);
+      document.getElementById("valLapTime").textContent = d.lap_time.toFixed(2) + "s";
+      document.getElementById("valLastLap").textContent = d.last_lap_time ? d.last_lap_time.toFixed(2) + "s" : "--.--";
+      document.getElementById("valBestLap").textContent = d.best_lap_time ? d.best_lap_time.toFixed(2) + "s" : "--.--";
+      document.getElementById("progressText").textContent = "%" + d.progress_pct.toFixed(1);
+
+      const lapNum = d.lap_number || 1;
+      const lapBadge = document.getElementById("lapBadge");
+      lapBadge.textContent = lapNum === 1 ? "TUR 1 · OUT-LAP (0 KM/S KALKIŞ)" : `TUR ${lapNum} · FLYING HOT-LAP`;
+      lapBadge.style.color = lapNum > 1 ? "#c084fc" : "var(--muted)";
+
+      // Gaz / Fren bar
+      document.getElementById("txtThrottle").textContent = d.throttle.toFixed(2);
+      const barT = document.getElementById("barThrottle");
+      barT.style.width = Math.abs(d.throttle) * 100 + "%";
+      barT.style.background = d.throttle >= 0 ? "var(--green)" : "var(--red)";
+
+      // Direksiyon bar
+      document.getElementById("txtSteer").textContent = d.steer.toFixed(2);
+      document.getElementById("barSteer").style.width = ((d.steer + 1) / 2) * 100 + "%";
+
+      // Tutus / Slip bar
+      document.getElementById("txtSlip").textContent = d.slip_ratio.toFixed(2);
+      const barS = document.getElementById("barSlip");
+      barS.style.width = Math.min(100, (d.slip_ratio / 1.5) * 100) + "%";
+      const overLimit = d.slip_ratio > 1.0;
+      barS.style.background = overLimit ? "var(--amber)" : "var(--green)";
+      const gripAlert = document.getElementById("gripAlert");
+      gripAlert.textContent = overLimit ? "UNDERSTEER (KAYMA!)" : "TUTUŞ OK";
+      gripAlert.style.color = overLimit ? "var(--amber)" : "var(--green)";
+
+      // Step Reward & 16D Obs
+      document.getElementById("txtStepReward").textContent =
+        "R: " + (d.reward >= 0 ? "+" : "") + d.reward.toFixed(3);
+
+      for (let i = 0; i < 24; i++) {
+        if (i >= d.obs.length) {
+          obsCols[i].style.height = "0%";
+          continue;
+        }
+        const v = i < 11 ? d.obs[i] : (d.obs[i] + 1) * 0.5;
+        obsCols[i].style.height = Math.max(4, Math.min(100, v * 100)) + "%";
+      }
+
+      if (d.mode && d.mode !== currentMode) {
+        currentMode = d.mode;
+        document.getElementById("modeBadge").textContent = currentMode.toUpperCase();
+      }
+
+      // Ust durum mesaji
+      const st = document.getElementById("statusText");
+      if (d.waiting_launch) {
+        st.textContent = "Start Grid'de Hazır — Kalkış için W veya ↑ tuşuna bas";
+      } else if (d.lap_completed && d.last_lap_time) {
+        st.textContent = `Tur ${Math.max(1, (d.lap_number || 2) - 1)} Bitti: ${d.last_lap_time.toFixed(2)} sn — Kesintisiz Flying Lap devam ediyor!`;
+      } else if (d.done) {
+        st.textContent = "Pist Dışı / Kaza — Grid'e dönülüyor...";
+      } else {
+        const tag = (d.lap_number || 1) > 1 ? "FLYING LAP" : "OUT-LAP";
+        st.textContent = currentMode === "manual" ? `Manuel Sürüş · ${tag}` : `${currentMode.toUpperCase()} · ${tag}`;
+      }
+
+      if (d.available_modes) updateModeButtons(d.available_modes);
+    }
+
+    let ws = null;
+    function connectWS() {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      ws = new WebSocket(`${proto}://${location.host}/ws`);
+
+      ws.onopen = () => {
+        document.getElementById("connDot").style.background = "var(--green)";
+      };
+
+      ws.onmessage = (ev) => {
+        const d = JSON.parse(ev.data);
+        if (d.waiting_launch && trail.length > 0) {
+          trail = [];
+          rewardHistory = [];
+        }
+        state = d;
+
+        if (!d.waiting_launch) {
+          let color = "#64748b";
+          if (d.slip_ratio > 1.0) color = "#f59e0b";
+          else if (d.throttle > 0.1) color = "#10b981";
+          else if (d.throttle < -0.1) color = "#ef4444";
+
+          trail.push({ x: d.x, y: d.y, color });
+          if (trail.length > 540) trail.shift();
+
+          rewardHistory.push(d.reward);
+          if (rewardHistory.length > 120) rewardHistory.shift();
+          drawRewardChart();
+        }
+
+        if (d.done) {
+          setTimeout(() => {
+            trail = [];
+            rewardHistory = [];
+          }, 650);
+        }
+
+        updateUI(d);
+      };
+
+      ws.onclose = () => {
+        document.getElementById("connDot").style.background = "var(--red)";
+        document.getElementById("statusText").textContent = "Bağlantı koptu, tekrar deneniyor...";
+        setTimeout(connectWS, 1500);
+      };
+    }
+
+    // Klavye kontrollerini yumusak direksiyon gecisiyle 30ms'de bir gonder
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (k === "l") document.getElementById("btnLidar").click();
+      if (k === "r") document.getElementById("btnReset").click();
+    });
+    window.addEventListener("keyup", (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    setInterval(() => {
+      if (!ws || ws.readyState !== WebSocket.OPEN || currentMode !== "manual") return;
+
+      const left = keys["a"] || keys["arrowleft"];
+      const right = keys["d"] || keys["arrowright"];
+      const up = keys["w"] || keys["arrowup"];
+      const down = keys["s"] || keys["arrowdown"];
+
+      let targetSteer = 0.0;
+      if (left) targetSteer -= 1.0;
+      if (right) targetSteer += 1.0;
+
+      // Klavyede hassas viraj alabilmek icin yumusak gecis
+      if (targetSteer === 0) {
+        smoothSteer *= 0.55;
+        if (Math.abs(smoothSteer) < 0.03) smoothSteer = 0;
+      } else {
+        smoothSteer += (targetSteer - smoothSteer) * 0.35;
+      }
+
+      let throttle = 0.0;
+      if (up) throttle = 1.0;
+      else if (down) throttle = -1.0;
+
+      ws.send(JSON.stringify({ steer: smoothSteer, throttle }));
+    }, 30);
+
+    document.getElementById("btnLidar").onclick = (e) => {
+      showLidar = !showLidar;
+      e.target.classList.toggle("active", showLidar);
+    };
+
+    document.getElementById("btnReset").onclick = () => {
+      trail = [];
+      rewardHistory = [];
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ reset: true }));
+      }
+    };
+
+    loadTrack().then(() => {
+      connectWS();
+      requestAnimationFrame(render);
+    });
+  </script>
+</body>
+</html>

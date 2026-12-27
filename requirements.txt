@@ -1,0 +1,7 @@
+numpy
+gymnasium
+fastapi
+uvicorn
+websockets
+torch
+stable-baselines3
